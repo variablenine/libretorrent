@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <org.proninyaroslav.libretorrent.ui.settings.customprefs.SwitchBarPreference
+        android:key="@string/pref_key_remote_control_enable"
+        android:persistent="false"
+        android:summary="@string/pref_remote_control_enable"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:dependency="@string/pref_key_remote_control_enable"
+        android:key="@string/pref_key_remote_control_key"
+        android:persistent="false"
+        android:selectable="true"
+        android:title="@string/pref_remote_control_key"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:dependency="@string/pref_key_remote_control_enable"
+        android:key="@string/pref_key_remote_control_regenerate_key"
+        android:persistent="false"
+        android:summary="@string/pref_remote_control_regenerate_key_summary"
+        android:title="@string/pref_remote_control_regenerate_key"
+        app:singleLineTitle="false" />
+
+    <Preference
+        android:dependency="@string/pref_key_remote_control_enable"
+        android:key="@string/pref_key_remote_control_component"
+        android:persistent="false"
+        android:selectable="true"
+        android:title="@string/pref_remote_control_component"
+        app:singleLineTitle="false" />
+
+    <org.proninyaroslav.libretorrent.ui.settings.customprefs.SummaryPreference android:summary="@string/pref_remote_control_summary" />
+</PreferenceScreen>

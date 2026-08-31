@@ -125,6 +125,16 @@ public class TorrentEngine {
         return INSTANCE;
     }
 
+    /*
+     * Returns the engine only if it has already been created, without creating it. Used by the
+     * remote control receiver, which must not spin up the engine (and load the libtorrent native
+     * library) in a process that was woken purely to handle a broadcast.
+     */
+    @Nullable
+    public static TorrentEngine getExistingInstance() {
+        return INSTANCE;
+    }
+
     private TorrentEngine(@NonNull Context appContext) {
         this.appContext = appContext;
         repo = RepositoryHelper.getTorrentRepository(appContext);
@@ -313,11 +323,20 @@ public class TorrentEngine {
     }
 
     public void rescheduleTorrents() {
+        rescheduleTorrents(null);
+    }
+
+    /*
+     * powerConnected, when not null, overrides the power state read from the sticky
+     * ACTION_BATTERY_CHANGED intent. It's passed by PowerReceiver, which knows the state from the
+     * broadcast that woke it and doesn't have to re-read a value that may have moved on since.
+     */
+    public void rescheduleTorrents(@Nullable Boolean powerConnected) {
         disposables.add(Completable.fromRunnable(() -> {
                     if (!isRunning())
                         return;
 
-                    if (checkPauseTorrents())
+                    if (checkPauseTorrents(powerConnected))
                         session.pauseAll();
                     else
                         session.resumeAll();
@@ -1009,6 +1028,10 @@ public class TorrentEngine {
     }
 
     private boolean checkPauseTorrents() {
+        return checkPauseTorrents(null);
+    }
+
+    private boolean checkPauseTorrents(@Nullable Boolean powerConnected) {
         boolean batteryControl = pref.batteryControl();
         boolean customBatteryControl = pref.customBatteryControl();
         int customBatteryControlValue = pref.customBatteryControlValue();
@@ -1022,7 +1045,7 @@ public class TorrentEngine {
         if (unmeteredOnly)
             stop = Utils.isMetered(appContext);
         if (onlyCharging)
-            stop |= !Utils.isBatteryCharging(appContext);
+            stop |= !(powerConnected == null ? Utils.isBatteryCharging(appContext) : powerConnected);
         if (customBatteryControl)
             stop |= Utils.isBatteryBelowThreshold(appContext, customBatteryControlValue);
         else if (batteryControl)
@@ -1229,6 +1252,22 @@ public class TorrentEngine {
                 settings.portRangeSecond = second;
             }
         }
+        session.setSettings(settings, false);
+    }
+
+    /*
+     * Re-reads the port preferences and applies them to the session immediately.
+     *
+     * The preference change listener normally does this, but it's only subscribed while the engine
+     * is running, so a port pushed while the session is stopped would otherwise be lost until the
+     * process restarts. Applying it here also updates the stored session settings, which
+     * session.start() reads.
+     */
+    public void applyListeningPort() {
+        SessionSettings settings = session.getSettings();
+        settings.useRandomPort = pref.useRandomPort();
+        settings.portRangeFirst = pref.portRangeFirst();
+        settings.portRangeSecond = pref.portRangeSecond();
         session.setSettings(settings, false);
     }
 

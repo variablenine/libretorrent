@@ -22,6 +22,29 @@
 
 **Issues**: https://gitlab.com/proninyaroslav/libretorrent/issues
 
+---
+
+## About this fork
+
+This is a fork of [proninyaroslav/libretorrent](https://gitlab.com/proninyaroslav/libretorrent)
+with three changes on top of upstream, kept small and additive so they are easy to reapply against
+new upstream releases.
+
+- **A remote control broadcast receiver**, so a script on the device can set the listening port and
+  pause or resume all torrents. Built for a Proton VPN port forwarding loop that has to push a new
+  port whenever NAT-PMP assigns one, and pause torrents when the tunnel drops. Off by default and
+  gated by a key shown in the app. See [docs/REMOTE_CONTROL.md](docs/REMOTE_CONTROL.md).
+- **A fix for "only download and upload when charging"**, which used to pause and resume at the
+  wrong times on hardware that limits charging.
+- **A GitHub Actions workflow** that builds a signed APK and publishes it as a GitHub Release, for
+  installing and updating through Obtainium. See [docs/BUILDING.md](docs/BUILDING.md).
+
+The application ID is `org.proninyaroslav.libretorrent.fork` and the app is called
+"LibreTorrent Fork", so it installs alongside an upstream build instead of replacing it.
+
+---
+
+
 [Use, see, change and share](https://en.wikipedia.org/wiki/Free_software); [with all](https://en.wikipedia.org/wiki/Copyleft).
 
 

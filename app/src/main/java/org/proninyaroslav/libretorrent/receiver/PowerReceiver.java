@@ -23,6 +23,9 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.os.BatteryManager;
+
+import androidx.annotation.Nullable;
 
 import org.proninyaroslav.libretorrent.core.model.TorrentEngine;
 
@@ -45,8 +48,33 @@ public class PowerReceiver extends BroadcastReceiver
             case Intent.ACTION_POWER_DISCONNECTED:
             case Intent.ACTION_BATTERY_CHANGED:
                 TorrentEngine engine = TorrentEngine.getInstance(context);
-                engine.rescheduleTorrents();
+                engine.rescheduleTorrents(getPowerConnected(action, intent));
                 break;
+        }
+    }
+
+    /*
+     * The power state carried by the broadcast is authoritative. Rescheduling happens on a
+     * background thread, so re-reading the sticky ACTION_BATTERY_CHANGED intent afterwards can
+     * observe a different state than the one that triggered this broadcast.
+     *
+     * Returns null when the broadcast says nothing about the power source, in which case the
+     * caller falls back to reading the sticky intent.
+     */
+    @Nullable
+    private static Boolean getPowerConnected(String action, Intent intent)
+    {
+        switch (action) {
+            case Intent.ACTION_POWER_CONNECTED:
+                return true;
+            case Intent.ACTION_POWER_DISCONNECTED:
+                return false;
+            case Intent.ACTION_BATTERY_CHANGED:
+                int plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1);
+                return plugged < 0 ? null : plugged != 0;
+            default:
+                /* ACTION_BATTERY_LOW and ACTION_BATTERY_OKAY carry no power source information */
+                return null;
         }
     }
 

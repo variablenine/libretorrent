@@ -342,8 +342,30 @@ public class Utils {
 
     public static boolean isBatteryCharging(@NonNull Context context) {
         Intent batteryIntent = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+
+        return isBatteryCharging(batteryIntent);
+    }
+
+    /*
+     * Reads the power state out of an ACTION_BATTERY_CHANGED intent (either the sticky one or a
+     * broadcast just received).
+     *
+     * EXTRA_PLUGGED is preferred over EXTRA_STATUS because the status value doesn't reliably mean
+     * "a charger is attached": vendor charge limiters (such as Samsung's "Protect battery", which
+     * holds the charge at 85%) report BATTERY_STATUS_NOT_CHARGING while the cable is still plugged
+     * in, and a battery that reached 100% can keep reporting BATTERY_STATUS_FULL after the cable is
+     * pulled. EXTRA_PLUGGED reports the power source itself and is what
+     * ACTION_POWER_CONNECTED/ACTION_POWER_DISCONNECTED are derived from.
+     */
+    public static boolean isBatteryCharging(@Nullable Intent batteryIntent) {
         if (batteryIntent == null)
             return false;
+
+        int plugged = batteryIntent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1);
+        if (plugged >= 0)
+            return plugged != 0;
+
+        /* No power source information, fall back to the charging status */
         int status = batteryIntent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
 
         return status == BatteryManager.BATTERY_STATUS_CHARGING ||
