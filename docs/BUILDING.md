@@ -56,6 +56,8 @@ whole question. `od` is used rather than `openssl`, because Termux ships `od` in
 ```sh
 cd ~
 PASS=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')
+printf '%s\n' "$PASS" > ~/libretorrent-fork-password.txt
+chmod 600 ~/libretorrent-fork-password.txt
 keytool -genkeypair -v \
   -keystore libretorrent-fork.jks \
   -alias libretorrent-fork \
@@ -65,18 +67,20 @@ keytool -genkeypair -v \
 echo "$PASS"
 ```
 
-Write that printed password down somewhere safe. If you lose the keystore or the password you
-cannot ship an update that installs over the existing app; you would have to uninstall and lose
-your torrent list.
+The password is now in `~/libretorrent-fork-password.txt` as well as on screen. Copy it somewhere
+off the phone. If you lose both the keystore and the password you cannot ship an update that
+installs over the existing app; you would have to uninstall and lose your torrent list. Keeping it
+next to the keystore costs nothing in practice, because anyone who can read one can read the other.
 
-Now add the four secrets. Run these in the same Termux session as the `keytool` command above, so
-`$PASS` is still set. `gh` will walk you through logging in the first time. `-R` names the
-repository explicitly, so you do not need a clone of it on the phone:
+Now add the four secrets. `gh` will walk you through logging in the first time. `-R` names the
+repository explicitly, so you do not need a clone of it on the phone, and the password is re-read
+from the file so this works even in a fresh session:
 
 ```sh
 gh auth login
 
 R=variablenine/libretorrent
+PASS=$(cat ~/libretorrent-fork-password.txt)
 base64 -w0 ~/libretorrent-fork.jks | gh secret set KEYSTORE_BASE64 -R "$R"
 gh secret set KEYSTORE_PASSWORD -R "$R" --body "$PASS"
 gh secret set KEY_ALIAS -R "$R" --body libretorrent-fork
