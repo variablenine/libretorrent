@@ -313,11 +313,20 @@ public class TorrentEngine {
     }
 
     public void rescheduleTorrents() {
+        rescheduleTorrents(null);
+    }
+
+    /*
+     * powerConnected, when not null, overrides the power state read from the sticky
+     * ACTION_BATTERY_CHANGED intent. It's passed by PowerReceiver, which knows the state from the
+     * broadcast that woke it and doesn't have to re-read a value that may have moved on since.
+     */
+    public void rescheduleTorrents(@Nullable Boolean powerConnected) {
         disposables.add(Completable.fromRunnable(() -> {
                     if (!isRunning())
                         return;
 
-                    if (checkPauseTorrents())
+                    if (checkPauseTorrents(powerConnected))
                         session.pauseAll();
                     else
                         session.resumeAll();
@@ -1009,6 +1018,10 @@ public class TorrentEngine {
     }
 
     private boolean checkPauseTorrents() {
+        return checkPauseTorrents(null);
+    }
+
+    private boolean checkPauseTorrents(@Nullable Boolean powerConnected) {
         boolean batteryControl = pref.batteryControl();
         boolean customBatteryControl = pref.customBatteryControl();
         int customBatteryControlValue = pref.customBatteryControlValue();
@@ -1022,7 +1035,7 @@ public class TorrentEngine {
         if (unmeteredOnly)
             stop = Utils.isMetered(appContext);
         if (onlyCharging)
-            stop |= !Utils.isBatteryCharging(appContext);
+            stop |= !(powerConnected == null ? Utils.isBatteryCharging(appContext) : powerConnected);
         if (customBatteryControl)
             stop |= Utils.isBatteryBelowThreshold(appContext, customBatteryControlValue);
         else if (batteryControl)
