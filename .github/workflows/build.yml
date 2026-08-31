@@ -1,0 +1,195 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+# Needed by "gh release create"
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Verified against JDK 21 with AGP 9.2.1 / Gradle 9.6.1
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      # The signing key lives in secrets. Without it the build still runs (so compile errors are
+      # still caught) but nothing is published, because an APK signed with a throwaway key can't be
+      # installed as an update over an earlier one.
+      - name: Set up signing
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -eu
+
+          if [ -z "${KEYSTORE_BASE64:-}" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          missing=""
+          [ -n "${KEYSTORE_PASSWORD:-}" ] || missing="$missing KEYSTORE_PASSWORD"
+          [ -n "${KEY_ALIAS:-}" ] || missing="$missing KEY_ALIAS"
+          [ -n "${KEY_PASSWORD:-}" ] || missing="$missing KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::KEYSTORE_BASE64 is set but these secrets are missing:$missing"
+            exit 1
+          fi
+
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > keystore.jks
+          {
+            echo "storeFile=keystore.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > key.properties
+
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        run: ./gradlew --no-daemon :app:testBaseDebugUnitTest -PforkBuild=${{ github.run_number }}
+
+      - name: Build release APK
+        run: ./gradlew --no-daemon :app:assembleBaseRelease -PforkBuild=${{ github.run_number }}
+
+      # The APK is renamed to carry its version, so a downloaded file is identifiable on the phone.
+      # The version is read back out of the build output rather than reconstructed here, so
+      # app/build.gradle stays the only place that defines it.
+      - name: Prepare APK
+        id: apk
+        run: |
+          set -eu
+
+          out_dir=app/build/outputs/apk/base/release
+
+          # Exactly one APK is published, so Obtainium never has to ask which file you meant.
+          # arm64-v8a rather than the universal APK: 23 MB instead of 71 MB per update, and every
+          # phone this is going on is arm64. Change both names below to "universal" to switch.
+          abi=arm64-v8a
+          src="$out_dir/app-base-$abi-release.apk"
+          if [ ! -f "$src" ]; then
+            echo "::error::Expected APK not found at $src"
+            ls -la "$out_dir"
+            exit 1
+          fi
+
+          # Read back from the build output so app/build.gradle stays the only place the version
+          # is defined
+          version=$(jq -r --arg abi "$abi" \
+            '.elements[] | select(.filters[]?.value == $abi) | .versionName' \
+            "$out_dir/output-metadata.json")
+          if [ -z "$version" ] || [ "$version" = "null" ]; then
+            echo "::error::Could not read versionName from $out_dir/output-metadata.json"
+            exit 1
+          fi
+
+          asset="LibreTorrent-fork-$version-$abi.apk"
+          cp "$src" "$asset"
+
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+
+      - name: Verify signature
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          set -eu
+
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/36.0.0)/apksigner"
+          "$apksigner" verify --print-certs "${{ steps.apk.outputs.asset }}"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.apk.outputs.asset }}
+          path: ${{ steps.apk.outputs.asset }}
+          if-no-files-found: error
+
+      # A release is published for manual runs on any branch and for pushes to the default branch.
+      # Pushes to other branches only leave the artifact above, so an experimental branch doesn't
+      # become the "latest release" that Obtainium offers to install.
+      - name: Decide whether to publish
+        id: publish
+        run: |
+          set -eu
+
+          if [ "${{ steps.signing.outputs.signed }}" != "true" ]; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### No release published"
+              echo
+              echo "The signing secrets are not set on this repository, so this run built the APK"
+              echo "but did not publish a release. See \`docs/BUILDING.md\` for the four secrets to add:"
+              echo "\`KEYSTORE_BASE64\`, \`KEYSTORE_PASSWORD\`, \`KEY_ALIAS\`, \`KEY_PASSWORD\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] \
+            || [ "${{ github.ref }}" = "refs/heads/${{ github.event.repository.default_branch }}" ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### No release published"
+              echo
+              echo "Pushes to \`${{ github.ref_name }}\` only upload an artifact. Run the workflow"
+              echo "manually on this branch to publish a release from it:"
+              echo
+              echo '```'
+              echo "gh workflow run build.yml --ref ${{ github.ref_name }}"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Publish release
+        if: steps.publish.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.apk.outputs.version }}
+          ASSET: ${{ steps.apk.outputs.asset }}
+        run: |
+          set -eu
+
+          notes=$(printf '%s\n' \
+            "Built from \`${{ github.ref_name }}\` at \`${{ github.sha }}\`." \
+            "" \
+            "arm64-v8a APK, application ID \`org.proninyaroslav.libretorrent.fork\`, so it installs" \
+            "alongside an upstream LibreTorrent install rather than replacing it." \
+            "" \
+            "See \`docs/REMOTE_CONTROL.md\` for the broadcast API.")
+
+          gh release create "v$VERSION" "$ASSET" \
+            --title "v$VERSION" \
+            --notes "$notes" \
+            --target "${{ github.sha }}"
+
+          {
+            echo "### Release published"
+            echo
+            echo "[v$VERSION](${{ github.server_url }}/${{ github.repository }}/releases/tag/v$VERSION)"
+          } >> "$GITHUB_STEP_SUMMARY"

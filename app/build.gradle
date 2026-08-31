@@ -12,19 +12,30 @@ if (hasKeystoreProperties) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 }
 
+// Fork build number, passed by CI as -PforkBuild=<n>. 0 means a plain local build, which keeps the
+// upstream version untouched. The number only ever goes up, so both versionCode and versionName
+// stay comparable across releases.
+def forkBuild = (project.findProperty('forkBuild') ?: '0') as Integer
+def baseVersionCode = 9000350
+def baseVersionName = '4.1.1'
+
 android {
+    // The namespace stays on upstream's package so class names, and therefore the receiver
+    // component path used by "am broadcast -n", don't move when the application ID changes.
     namespace = 'org.proninyaroslav.libretorrent'
     defaultConfig {
-        applicationId 'org.proninyaroslav.libretorrent'
+        // Suffixed so this build installs alongside an existing upstream/F-Droid install
+        applicationId 'org.proninyaroslav.libretorrent.fork'
         minSdkVersion 24
         targetSdkVersion 35
         compileSdkVersion 36
         // Version code format: 0000xx0
         // xx - version code
         // trailing zero - auto increment for split ABI
-        versionCode 9000350
+        // The fork build number is added in steps of 10 so it never collides with the ABI offset
+        versionCode baseVersionCode + forkBuild * 10
         // Version format: major.minor.[revision][-some_info]
-        versionName '4.1.1'
+        versionName forkBuild > 0 ? "${baseVersionName}-fork.${forkBuild}" : baseVersionName
         vectorDrawables.useSupportLibrary = true
 
         ndk {
