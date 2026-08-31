@@ -50,11 +50,12 @@ pkg install openjdk-17 gh
 
 Generate the keystore. The password is generated rather than chosen, because it ends up in a Java
 properties file in CI, where a backslash or a `$` would need escaping; a hex string avoids the
-whole question:
+whole question. `od` is used rather than `openssl`, because Termux ships `od` in coreutils but the
+`openssl` command needs a separate `openssl-tool` package:
 
 ```sh
 cd ~
-PASS=$(openssl rand -hex 24)
+PASS=$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')
 keytool -genkeypair -v \
   -keystore libretorrent-fork.jks \
   -alias libretorrent-fork \
@@ -69,22 +70,23 @@ cannot ship an update that installs over the existing app; you would have to uni
 your torrent list.
 
 Now add the four secrets. Run these in the same Termux session as the `keytool` command above, so
-`$PASS` is still set. `gh` will walk you through logging in the first time:
+`$PASS` is still set. `gh` will walk you through logging in the first time. `-R` names the
+repository explicitly, so you do not need a clone of it on the phone:
 
 ```sh
 gh auth login
-cd ~/libretorrent    # wherever you cloned the fork
 
-base64 -w0 ~/libretorrent-fork.jks | gh secret set KEYSTORE_BASE64
-gh secret set KEYSTORE_PASSWORD --body "$PASS"
-gh secret set KEY_ALIAS --body libretorrent-fork
-gh secret set KEY_PASSWORD --body "$PASS"
+R=variablenine/libretorrent
+base64 -w0 ~/libretorrent-fork.jks | gh secret set KEYSTORE_BASE64 -R "$R"
+gh secret set KEYSTORE_PASSWORD -R "$R" --body "$PASS"
+gh secret set KEY_ALIAS -R "$R" --body libretorrent-fork
+gh secret set KEY_PASSWORD -R "$R" --body "$PASS"
 ```
 
-Check they landed:
+Check all four landed:
 
 ```sh
-gh secret list
+gh secret list -R variablenine/libretorrent
 ```
 
 Back up the keystore off the phone as well:
@@ -106,25 +108,25 @@ throwaway key would poison your install.
 Push a commit, or dispatch the workflow by hand:
 
 ```sh
-gh workflow run build.yml --ref master
+gh workflow run build.yml -R variablenine/libretorrent --ref master
 ```
 
 Use `--ref <branch>` to build and release from a branch other than the default one. Then watch it:
 
 ```sh
-gh run watch
+gh run watch -R variablenine/libretorrent
 ```
 
 and read the logs of the last run if something failed:
 
 ```sh
-gh run view --log-failed
+gh run view -R variablenine/libretorrent --log-failed
 ```
 
 The release it publishes:
 
 ```sh
-gh release view
+gh release view -R variablenine/libretorrent
 ```
 
 ## Pointing Obtainium at the fork
