@@ -67,10 +67,43 @@ keytool -genkeypair -v \
 echo "$PASS"
 ```
 
-The password is now in `~/libretorrent-fork-password.txt` as well as on screen. Copy it somewhere
-off the phone. If you lose both the keystore and the password you cannot ship an update that
-installs over the existing app; you would have to uninstall and lose your torrent list. Keeping it
-next to the keystore costs nothing in practice, because anyone who can read one can read the other.
+Check the keystore came out right. This should print one `PrivateKeyEntry` named
+`libretorrent-fork`, which also proves the password matches:
+
+```sh
+keytool -list -keystore ~/libretorrent-fork.jks \
+  -storepass "$(cat ~/libretorrent-fork-password.txt)"
+```
+
+### Getting the backup off the phone
+
+If you lose both the keystore and the password you can never ship an update that installs over the
+app; you would have to uninstall and lose your torrent list. So copy both off the phone before
+going further.
+
+Termux's home directory is private to Termux, so no other app can see these files. Put copies in
+the phone's shared Downloads folder, where a cloud or password app can reach them:
+
+```sh
+termux-setup-storage
+base64 -w0 ~/libretorrent-fork.jks > ~/libretorrent-fork.jks.b64
+cp ~/libretorrent-fork.jks.b64 ~/storage/downloads/
+cp ~/libretorrent-fork-password.txt ~/storage/downloads/
+```
+
+`termux-setup-storage` raises an Android permission prompt the first time; allow it, or
+`~/storage` will not exist. The `.b64` file is one long line of text, around 6 KB, which makes it
+easy to paste into a password manager note.
+
+Now move both files out of Downloads to wherever you actually keep backups, then remove the copies:
+
+```sh
+rm ~/storage/downloads/libretorrent-fork.jks.b64 ~/storage/downloads/libretorrent-fork-password.txt
+```
+
+The originals stay in the Termux home directory, which is where the next step reads them from.
+
+### Adding the secrets
 
 Now add the four secrets. `gh` will walk you through logging in the first time. `-R` names the
 repository explicitly, so you do not need a clone of it on the phone, and the password is re-read
@@ -92,14 +125,6 @@ Check all four landed:
 ```sh
 gh secret list -R variablenine/libretorrent
 ```
-
-Back up the keystore off the phone as well:
-
-```sh
-base64 -w0 ~/libretorrent-fork.jks > ~/libretorrent-fork.jks.b64
-```
-
-and copy that file somewhere you will still have it if the phone dies.
 
 Until `KEYSTORE_BASE64` exists, the workflow still builds and still uploads an artifact, but it
 does not publish a release, and it says so in the run summary. That artifact is named
