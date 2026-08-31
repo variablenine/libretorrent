@@ -147,6 +147,22 @@
             </intent-filter>
         </receiver>
 
+        <!--
+            Exported on purpose so a script on the device can drive the client. There is no
+            permission on it because Termux, the intended caller, can't hold a third party custom
+            permission. Access is gated inside the receiver by an in app toggle (off by default)
+            plus a generated key that every broadcast has to carry.
+        -->
+        <receiver
+            android:name=".receiver.RemoteControlReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="org.proninyaroslav.libretorrent.remote.ACTION_SET_PORT" />
+                <action android:name="org.proninyaroslav.libretorrent.remote.ACTION_PAUSE_ALL" />
+                <action android:name="org.proninyaroslav.libretorrent.remote.ACTION_RESUME_ALL" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".receiver.BootReceiver"
             android:exported="true">

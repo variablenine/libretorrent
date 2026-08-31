@@ -42,6 +42,7 @@ import org.proninyaroslav.libretorrent.ui.settings.pages.BehaviorSettingsFragmen
 import org.proninyaroslav.libretorrent.ui.settings.pages.FeedSettingsFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.settings.pages.LimitationsSettingsFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.settings.pages.NetworkSettingsFragmentDirections;
+import org.proninyaroslav.libretorrent.ui.settings.pages.RemoteControlSettingsFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.settings.pages.SchedulingSettingsFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.settings.pages.StorageSettingsFragmentDirections;
 import org.proninyaroslav.libretorrent.ui.settings.pages.StreamingSettingsFragmentDirections;
@@ -145,6 +146,8 @@ public class SettingsFragment extends AbstractListDetailFragment {
             action = FeedSettingsFragmentDirections.actionFeedSettings();
         } else if (key.equals(getString(R.string.pref_key_streaming_settings))) {
             action = StreamingSettingsFragmentDirections.actionStreamingSettings();
+        } else if (key.equals(getString(R.string.pref_key_remote_control_settings))) {
+            action = RemoteControlSettingsFragmentDirections.actionRemoteControlSettings();
         } else {
             throw new IllegalArgumentException("Unknown preference key: " + key);
         }

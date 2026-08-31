@@ -404,6 +404,7 @@
     <string name="pref_header_scheduling">Scheduling</string>
     <string name="pref_header_feed">RSS</string>
     <string name="pref_header_streaming">Streaming</string>
+    <string name="pref_header_remote_control">Remote control</string>
     <!-- Storage settings -->
     <string name="pref_save_torrents_in_title">Save torrents in…</string>
     <string name="pref_move_after_download_title">Move after download</string>
@@ -608,6 +609,15 @@
     <string name="pref_streaming_hostname">Hostname</string>
     <string name="pref_streaming_port">Port</string>
     <string name="pref_streaming_error">Select a port or hostname for streaming that isn\'t busy or incorrect.</string>
+    <!-- Remote control settings -->
+    <string name="pref_remote_control_enable">Enable remote control</string>
+    <string name="pref_remote_control_summary">Lets other apps on this device pause all torrents, resume all torrents and set the listening port by sending a broadcast to the receiver below. Every broadcast has to carry the key, so keep the key private and generate a new one if it leaks.</string>
+    <string name="pref_remote_control_key">Key</string>
+    <string name="pref_remote_control_regenerate_key">Generate a new key</string>
+    <string name="pref_remote_control_regenerate_key_summary">Anything still using the old key stops working until you update it.</string>
+    <string name="pref_remote_control_key_regenerated">New key generated</string>
+    <string name="pref_remote_control_component">Receiver</string>
+    <string name="pref_remote_control_copied">Copied to clipboard</string>
     <!-- About dialog -->
     <string name="about_title">About</string>
     <string name="about_description">More info and how to help the project: &lt;a href=https://gitlab.com/proninyaroslav/libretorrent&gt;https://gitlab.com/proninyaroslav/libretorrent&lt;/a&gt;&lt;br&gt;&lt;br&gt; LibreTorrent is a copylefted libre (&lt;a href=https://www.gnu.org/copyleft/gpl.html&gt;GPLv3+&lt;/a&gt;) torrent client for Android 4+, based on the libtorrent (Java wrapper &lt;a href=https://github.com/aldenml/libtorrent4j&gt;libtorrent4j&lt;/a&gt;) lib.&lt;br&gt;&lt;br&gt;</string>

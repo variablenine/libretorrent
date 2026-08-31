@@ -125,6 +125,16 @@ public class TorrentEngine {
         return INSTANCE;
     }
 
+    /*
+     * Returns the engine only if it has already been created, without creating it. Used by the
+     * remote control receiver, which must not spin up the engine (and load the libtorrent native
+     * library) in a process that was woken purely to handle a broadcast.
+     */
+    @Nullable
+    public static TorrentEngine getExistingInstance() {
+        return INSTANCE;
+    }
+
     private TorrentEngine(@NonNull Context appContext) {
         this.appContext = appContext;
         repo = RepositoryHelper.getTorrentRepository(appContext);
@@ -1242,6 +1252,22 @@ public class TorrentEngine {
                 settings.portRangeSecond = second;
             }
         }
+        session.setSettings(settings, false);
+    }
+
+    /*
+     * Re-reads the port preferences and applies them to the session immediately.
+     *
+     * The preference change listener normally does this, but it's only subscribed while the engine
+     * is running, so a port pushed while the session is stopped would otherwise be lost until the
+     * process restarts. Applying it here also updates the stored session settings, which
+     * session.start() reads.
+     */
+    public void applyListeningPort() {
+        SessionSettings settings = session.getSettings();
+        settings.useRandomPort = pref.useRandomPort();
+        settings.portRangeFirst = pref.portRangeFirst();
+        settings.portRangeSecond = pref.portRangeSecond();
         session.setSettings(settings, false);
     }
 

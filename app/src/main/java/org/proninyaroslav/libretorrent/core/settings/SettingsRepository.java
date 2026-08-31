@@ -21,6 +21,8 @@ package org.proninyaroslav.libretorrent.core.settings;
 
 import android.content.SharedPreferences;
 
+import androidx.annotation.NonNull;
+
 import org.proninyaroslav.libretorrent.core.model.data.preferences.PrefTheme;
 
 import io.reactivex.rxjava3.core.Flowable;
@@ -446,6 +448,25 @@ public interface SettingsRepository
     boolean askNotificationPermission();
 
     void askNotificationPermission(boolean val);
+
+    /* Remote control settings */
+
+    boolean remoteControlEnabled();
+
+    void remoteControlEnabled(boolean val);
+
+    /*
+     * Returns the key that remote control broadcasts must carry, generating and storing one on
+     * first use.
+     */
+    @NonNull
+    String remoteControlKey();
+
+    /*
+     * Replaces the remote control key with a freshly generated one and returns it.
+     */
+    @NonNull
+    String regenerateRemoteControlKey();
 
     void registerOnSettingsChangeListener(SharedPreferences.OnSharedPreferenceChangeListener listener);
 

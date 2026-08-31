@@ -23,6 +23,7 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.media.RingtoneManager;
 import android.text.TextUtils;
+import android.util.Base64;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -39,6 +40,7 @@ import org.proninyaroslav.libretorrent.core.system.SystemFacadeHelper;
 import org.proninyaroslav.libretorrent.core.utils.Utils;
 
 import java.io.IOException;
+import java.security.SecureRandom;
 
 import io.reactivex.rxjava3.core.BackpressureStrategy;
 import io.reactivex.rxjava3.core.Flowable;
@@ -184,7 +186,13 @@ public class SettingsRepositoryImpl implements SettingsRepository {
         static final boolean askManageAllFilesPermission = true;
         static final boolean showManageAllFilesWarningDialog = true;
         static final boolean askNotificationPermission = true;
+
+        /* Remote control settings */
+        static final boolean remoteControlEnabled = false;
     }
+
+    /* 24 random bytes, Base64url encoded to 32 characters that are safe to paste into a shell */
+    private static final int REMOTE_CONTROL_KEY_BYTES = 24;
 
     private final Context appContext;
     private final SharedPreferences pref;
@@ -1511,6 +1519,50 @@ public class SettingsRepositoryImpl implements SettingsRepository {
         pref.edit()
                 .putBoolean(appContext.getString(R.string.pref_key_ask_notification_permission), val)
                 .apply();
+    }
+
+    @Override
+    public boolean remoteControlEnabled() {
+        return pref.getBoolean(appContext.getString(R.string.pref_key_remote_control_enable),
+                Default.remoteControlEnabled);
+    }
+
+    @Override
+    public void remoteControlEnabled(boolean val) {
+        pref.edit()
+                .putBoolean(appContext.getString(R.string.pref_key_remote_control_enable), val)
+                .apply();
+    }
+
+    @NonNull
+    @Override
+    public synchronized String remoteControlKey() {
+        String prefKey = appContext.getString(R.string.pref_key_remote_control_key);
+        String value = pref.getString(prefKey, null);
+        if (TextUtils.isEmpty(value)) {
+            value = generateRemoteControlKey();
+            pref.edit().putString(prefKey, value).apply();
+        }
+
+        return value;
+    }
+
+    @NonNull
+    @Override
+    public synchronized String regenerateRemoteControlKey() {
+        String value = generateRemoteControlKey();
+        pref.edit()
+                .putString(appContext.getString(R.string.pref_key_remote_control_key), value)
+                .apply();
+
+        return value;
+    }
+
+    private static String generateRemoteControlKey() {
+        byte[] bytes = new byte[REMOTE_CONTROL_KEY_BYTES];
+        new SecureRandom().nextBytes(bytes);
+
+        return Base64.encodeToString(bytes, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
     }
 
     @Override
