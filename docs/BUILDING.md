@@ -68,7 +68,8 @@ Write that printed password down somewhere safe. If you lose the keystore or the
 cannot ship an update that installs over the existing app; you would have to uninstall and lose
 your torrent list.
 
-Now add the four secrets. `gh` will walk you through logging in the first time:
+Now add the four secrets. Run these in the same Termux session as the `keytool` command above, so
+`$PASS` is still set. `gh` will walk you through logging in the first time:
 
 ```sh
 gh auth login
@@ -95,8 +96,10 @@ base64 -w0 ~/libretorrent-fork.jks > ~/libretorrent-fork.jks.b64
 and copy that file somewhere you will still have it if the phone dies.
 
 Until `KEYSTORE_BASE64` exists, the workflow still builds and still uploads an artifact, but it
-does not publish a release, and it says so in the run summary. It never falls back to a debug key,
-because an APK signed with a throwaway key would poison your install.
+does not publish a release, and it says so in the run summary. That artifact is named
+`...-unsigned.apk`, because an unsigned APK will not install; it is there to show the build works,
+not to be installed. The workflow never falls back to a debug key, because an APK signed with a
+throwaway key would poison your install.
 
 ## Triggering a build from the phone
 

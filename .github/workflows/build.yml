@@ -15,6 +15,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Check out
@@ -78,37 +79,55 @@ jobs:
         run: ./gradlew --no-daemon :app:assembleBaseRelease -PforkBuild=${{ github.run_number }}
 
       # The APK is renamed to carry its version, so a downloaded file is identifiable on the phone.
-      # The version is read back out of the build output rather than reconstructed here, so
-      # app/build.gradle stays the only place that defines it.
+      # Both the file name and the version are read out of the build output rather than spelled out
+      # here: app/build.gradle stays the only place the version is defined, and the file name is not
+      # a fixed string, because AGP appends "-unsigned" when no signing config is present.
       - name: Prepare APK
         id: apk
         run: |
           set -eu
 
           out_dir=app/build/outputs/apk/base/release
+          meta="$out_dir/output-metadata.json"
 
           # Exactly one APK is published, so Obtainium never has to ask which file you meant.
           # arm64-v8a rather than the universal APK: 23 MB instead of 71 MB per update, and every
-          # phone this is going on is arm64. Change both names below to "universal" to switch.
+          # phone this is going on is arm64. Change this to "universal" to switch.
           abi=arm64-v8a
-          src="$out_dir/app-base-$abi-release.apk"
+
+          query='.elements[] | select(.filters[]?.value == $abi)'
+          file=$(jq -r --arg abi "$abi" "$query | .outputFile" "$meta")
+          version=$(jq -r --arg abi "$abi" "$query | .versionName" "$meta")
+
+          for v in "$file" "$version"; do
+            if [ -z "$v" ] || [ "$v" = "null" ]; then
+              echo "::error::Could not read the $abi output from $meta"
+              cat "$meta"
+              exit 1
+            fi
+          done
+
+          src="$out_dir/$file"
           if [ ! -f "$src" ]; then
-            echo "::error::Expected APK not found at $src"
+            echo "::error::$meta names $file but it is not in $out_dir"
             ls -la "$out_dir"
             exit 1
           fi
 
-          # Read back from the build output so app/build.gradle stays the only place the version
-          # is defined
-          version=$(jq -r --arg abi "$abi" \
-            '.elements[] | select(.filters[]?.value == $abi) | .versionName' \
-            "$out_dir/output-metadata.json")
-          if [ -z "$version" ] || [ "$version" = "null" ]; then
-            echo "::error::Could not read versionName from $out_dir/output-metadata.json"
-            exit 1
-          fi
+          # Mark an unsigned build in the name so it can't be mistaken for an installable one, and
+          # treat an unsigned output as a hard error when signing was supposed to be configured.
+          suffix=""
+          case "$file" in
+            *-unsigned.apk)
+              if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+                echo "::error::Signing was configured but $file came out unsigned"
+                exit 1
+              fi
+              suffix="-unsigned"
+              ;;
+          esac
 
-          asset="LibreTorrent-fork-$version-$abi.apk"
+          asset="LibreTorrent-fork-$version-$abi$suffix.apk"
           cp "$src" "$asset"
 
           echo "version=$version" >> "$GITHUB_OUTPUT"
